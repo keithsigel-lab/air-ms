@@ -58,6 +58,8 @@ ORDER BY measurement_count DESC
 LIMIT 100;  -- adjust as you like
 
 -- hiv vl is 3010747
+-- this next section makes a table of all HIV VL values
+
 
 WITH hiv_persons AS (
     SELECT DISTINCT person_id
