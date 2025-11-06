@@ -1,0 +1,85 @@
+-- SQL code for AIRMS nov 2025
+-- defines HIV cohort
+-- viral load pulls
+
+-- Define the HIV cohort using the correct concept_id (439727)
+WITH hiv_persons AS (
+    SELECT DISTINCT person_id
+    FROM CDMDEID.CONDITION_OCCURRENCE
+    WHERE condition_concept_id = 439727
+)
+
+-- Count how many HIV-positive people had each distinct condition
+SELECT
+    co.condition_concept_id,
+    c.concept_name,
+    COUNT(DISTINCT co.person_id) AS person_count
+FROM CDMDEID.CONDITION_OCCURRENCE co
+JOIN CDMDEID.CONCEPT c
+    ON co.condition_concept_id = c.concept_id
+WHERE co.person_id IN (SELECT person_id FROM hiv_persons)
+  AND co.condition_concept_id != 0      -- exclude unmapped
+GROUP BY co.condition_concept_id, c.concept_name
+ORDER BY person_count DESC;
+
+-- next query looks for viral load cconcepts
+
+SELECT concept_id,
+       concept_name,
+       domain_id,
+       vocabulary_id,
+       concept_class_id,
+       standard_concept
+FROM CDMDEID.CONCEPT
+WHERE LOWER(concept_name) LIKE '%hiv viral load%'
+   OR LOWER(concept_name) LIKE '%hiv rna%'
+   OR LOWER(concept_name) LIKE '%rna copies%'
+ORDER BY domain_id, vocabulary_id, concept_name;
+
+-- this gives most frequent measurements in cohort
+
+WITH hiv_persons AS (
+  SELECT DISTINCT person_id
+  FROM CDMDEID.CONDITION_OCCURRENCE
+  WHERE condition_concept_id = 439727
+)
+SELECT
+  m.measurement_concept_id,
+  c.concept_name,
+  c.vocabulary_id,
+  COUNT(*) AS measurement_count
+FROM CDMDEID.MEASUREMENT m
+JOIN CDMDEID.CONCEPT c
+  ON m.measurement_concept_id = c.concept_id
+WHERE m.measurement_concept_id <> 0
+  AND m.person_id IN (SELECT person_id FROM hiv_persons)
+GROUP BY m.measurement_concept_id, c.concept_name, c.vocabulary_id
+ORDER BY measurement_count DESC
+LIMIT 100;  -- adjust as you like
+
+-- hiv vl is 3010747
+
+WITH hiv_persons AS (
+    SELECT DISTINCT person_id
+    FROM CDMDEID.CONDITION_OCCURRENCE
+    WHERE condition_concept_id = 439727       -- confirmed HIV diagnosis concept
+)
+
+SELECT
+    m.person_id,
+    m.measurement_date,
+    m.measurement_concept_id,
+    c.concept_name              AS measurement_name,
+    m.value_as_number           AS viral_load_value,
+    m.unit_concept_id,
+    u.concept_name              AS unit_name
+FROM CDMDEID.MEASUREMENT m
+JOIN CDMDEID.CONCEPT c
+    ON m.measurement_concept_id = c.concept_id
+LEFT JOIN CDMDEID.CONCEPT u
+    ON m.unit_concept_id = u.concept_id
+WHERE m.person_id IN (SELECT person_id FROM hiv_persons)
+  AND m.measurement_concept_id IN (
+      3010747
+  )
+ORDER BY m.person_id, m.measurement_date;
